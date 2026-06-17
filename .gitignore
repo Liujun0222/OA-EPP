@@ -33,7 +33,8 @@ env/
 ENV/
 
 # 编辑器 / IDE
-.vscode/
+# .vscode/  — 已提交项目共享配置（settings/launch/tasks/extensions）
+.vscode/settings.local.json
 .idea/
 *.swp
 *.swo

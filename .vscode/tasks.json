@@ -1,0 +1,116 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "🧪 测试: F-S-021 版本功能",
+            "type": "shell",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "pytest",
+                "tests/reflex/test_F_S_021_versions.py",
+                "-v", "--tb=short", "--color=yes"
+            ],
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PYTHONPATH": "${workspaceFolder}/oaepp;${workspaceFolder}/backend;${workspaceFolder}"
+                }
+            }
+        },
+        {
+            "label": "🧪 测试: 全部",
+            "type": "shell",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "pytest",
+                "tests/reflex/",
+                "-v", "--tb=short", "--color=yes"
+            ],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PYTHONPATH": "${workspaceFolder}/oaepp;${workspaceFolder}/backend;${workspaceFolder}"
+                }
+            }
+        },
+        {
+            "label": "🚀 启动: Reflex 应用",
+            "type": "shell",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "reflex", "run"
+            ],
+            "group": "none",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}/oaepp",
+                "env": {
+                    "PYTHONPATH": "${workspaceFolder}/oaepp;${workspaceFolder}"
+                }
+            }
+        },
+        {
+            "label": "📦 安装: oaepp 依赖",
+            "type": "shell",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "pip", "install", "-r", "requirements.txt"
+            ],
+            "group": "none",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "options": { "cwd": "${workspaceFolder}/oaepp" }
+        },
+        {
+            "label": "🔧 安装: 全部依赖",
+            "type": "shell",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "pip", "install",
+                "-r", "requirements.txt",
+                "-r", "oaepp/requirements.txt",
+                "-r", "backend/requirements.txt"
+            ],
+            "group": "none",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "options": { "cwd": "${workspaceFolder}" }
+        },
+        {
+            "label": "🗄️ 数据库: 测试连接",
+            "type": "shell",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-c",
+                "import pymysql; c=pymysql.connect(host='156.239.252.40',port=13306,user='student_dev',password='OaEpp@Dev2026',database='oaepp_dev',charset='utf8mb4'); c.cursor().execute('SELECT VERSION()'); print('MySQL', c.cursor().fetchone()[0], '连接成功'); c.close()"
+            ],
+            "group": "none",
+            "presentation": { "reveal": "always", "panel": "dedicated" }
+        },
+        {
+            "label": "🧹 清理: 缓存文件",
+            "type": "shell",
+            "command": "find",
+            "args": [
+                "${workspaceFolder}",
+                "-name", "__pycache__",
+                "-type", "d",
+                "-exec", "rm", "-rf", "{}", "+",
+                ";",
+                "find", "${workspaceFolder}",
+                "-name", "*.pyc",
+                "-delete"
+            ],
+            "group": "none",
+            "presentation": { "reveal": "silent", "panel": "dedicated" }
+        }
+    ]
+}
