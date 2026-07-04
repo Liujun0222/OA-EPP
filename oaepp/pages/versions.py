@@ -6,6 +6,11 @@
 - 最新版本标注为「评阅版本」
 - 支持查看和下载历史版本文件
 - 允许重新提交（若作业开放 resubmit）
+
+使用全局组件：
+- oaepp.components.layout.page_layout — 统一页面布局（侧边栏+顶栏）
+- oaepp.components.common.empty_state — 空数据提示
+- oaepp.components.common.loading_spinner — 加载状态指示器
 """
 
 try:
@@ -17,6 +22,8 @@ versions_page = None
 
 if rx is not None:
     from oaepp.states.submission import SubmissionState
+    from oaepp.components.layout import page_layout
+    from oaepp.components.common import empty_state, loading_spinner
 
     # ═════════════════════════════════════════════════════════════════════
     #  子组件
@@ -24,74 +31,70 @@ if rx is not None:
 
     def _version_status_badge(version: dict):
         """版本状态标签：评阅版本 / 待批改 / 已批改 / 已发回 / 迟交"""
-        is_latest = version.get("is_latest", False)
-        is_late = version.get("is_late", False)
-        grading_status = version.get("grading_status", "pending")
-
-        if is_latest:
-            return rx.badge(
-                "评阅版本",
-                color_scheme="green",
-                variant="solid",
-            )
-
-        _color_map = {
-            "pending": "gray",
-            "graded": "blue",
-            "returned": "purple",
-        }
-        _label_map = {
-            "pending": "待批改",
-            "graded": "已批改",
-            "returned": "已发回",
-        }
-
-        badges = [
-            rx.badge(
-                _label_map.get(grading_status, grading_status),
-                color_scheme=_color_map.get(grading_status, "gray"),
-                variant="soft",
+        return rx.cond(
+            version.get("is_latest", False),
+            # 最新版本 → 绿色"评阅版本"标签
+            rx.hstack(
+                rx.badge("评阅版本", color_scheme="green", variant="solid"),
+                rx.cond(
+                    version.get("is_late", False),
+                    rx.badge("迟交", color_scheme="orange", variant="soft", margin_left="2"),
+                ),
+                spacing="2",
             ),
-        ]
-
-        if is_late:
-            badges.append(
-                rx.badge("迟交", color_scheme="orange", variant="soft", margin_left="2")
-            )
-
-        return rx.hstack(*badges, spacing="2")
+            # 历史版本 → 根据 grading_status 显示对应标签
+            rx.hstack(
+                rx.cond(
+                    version.get("grading_status", "pending") == "pending",
+                    rx.badge("待批改", color_scheme="gray", variant="soft"),
+                    rx.cond(
+                        version.get("grading_status", "") == "graded",
+                        rx.badge("已批改", color_scheme="blue", variant="soft"),
+                        rx.badge("已发回", color_scheme="purple", variant="soft"),
+                    ),
+                ),
+                rx.cond(
+                    version.get("is_late", False),
+                    rx.badge("迟交", color_scheme="orange", variant="soft", margin_left="2"),
+                ),
+                spacing="2",
+            ),
+        )
 
     def _version_row(version: dict):
         """单条版本记录行。"""
-        return rx.tr(
-            rx.td(rx.text(f"v{version.get('version_no', '-')}", weight="bold")),
-            rx.td(rx.text(_format_time(version.get("submitted_at", "")))),
-            rx.td(_version_status_badge(version)),
-            rx.td(
-                rx.hstack(
-                    rx.cond(
-                        version.get("file_url", "") != "",
-                        rx.link(
-                            rx.button("下载", size="1", color_scheme="blue"),
-                            href=version.get("file_url", ""),
-                            is_external=True,
-                        ),
-                        rx.text("—", color="gray"),
+        return rx.hstack(
+            rx.text(f"v{version.get('version_no', '-')}", weight="bold", width="60px"),
+            rx.text(version.get("submitted_at_display", "—"), width="160px", size="2"),
+            _version_status_badge(version),
+            rx.hstack(
+                rx.cond(
+                    version.get("file_url", "") != "",
+                    rx.link(
+                        rx.button("下载", size="1", color_scheme="blue"),
+                        href=version.get("file_url", ""),
+                        is_external=True,
                     ),
-                    rx.cond(
-                        version.get("text_content", "") != "",
-                        rx.text(
-                            _truncate(version.get("text_content", ""), 60),
-                            color="gray",
-                            size="1",
-                            max_width="200px",
-                            overflow="hidden",
-                        ),
-                    ),
-                    spacing="2",
-                    align="center",
+                    rx.text("—", color="gray"),
                 ),
+                rx.cond(
+                    version.get("text_preview", "") != "",
+                    rx.text(
+                        version.get("text_preview", ""),
+                        color="gray",
+                        size="1",
+                        max_width="200px",
+                        overflow="hidden",
+                    ),
+                ),
+                spacing="2",
+                align="center",
             ),
+            spacing="4",
+            align="center",
+            padding="8px 0",
+            border_bottom="1px solid #e5e7eb",
+            width="100%",
         )
 
     def _resubmit_form():
@@ -157,7 +160,88 @@ if rx is not None:
         )
 
     # ═════════════════════════════════════════════════════════════════════
-    #  主页面
+    #  主页面内容
+    # ═════════════════════════════════════════════════════════════════════
+
+    def _versions_content():
+        """页面主体内容（供 page_layout 包装）。"""
+        return rx.vstack(
+            # 作业信息
+            rx.box(
+                rx.hstack(
+                    rx.text("作业:", color="gray", weight="medium"),
+                    rx.text(
+                        rx.cond(
+                            SubmissionState.current_assignment_title != "",
+                            SubmissionState.current_assignment_title,
+                            "请从作业列表进入此页面",
+                        ),
+                        weight="bold",
+                    ),
+                    rx.cond(
+                        SubmissionState.allow_resubmit,
+                        rx.badge("允许重交", color_scheme="green", variant="soft"),
+                        rx.badge("禁止重交", color_scheme="red", variant="soft"),
+                    ),
+                    spacing="3",
+                    align="center",
+                ),
+                padding="12px 16px",
+                background="#f8fafc",
+                border_radius="8px",
+                border="1px solid #e2e8f0",
+            ),
+
+            # 加载中提示 — 使用全局 loading_spinner 组件
+            rx.cond(
+                SubmissionState.is_loading,
+                loading_spinner("正在加载版本历史…"),
+            ),
+
+            # 版本历史表格 / 空数据
+            rx.cond(
+                SubmissionState.versions.length() > 0,
+                rx.box(
+                    # 版本数量 — 使用 State 计算属性，避免 f-string 提前求值
+                    rx.text(
+                        SubmissionState.version_count_text,
+                        size="2",
+                        color="gray",
+                        weight="medium",
+                    ),
+                    rx.hstack(
+                        rx.text("版本", weight="bold", size="2", color="gray", width="60px"),
+                        rx.text("提交时间", weight="bold", size="2", color="gray", width="160px"),
+                        rx.text("状态", weight="bold", size="2", color="gray", width="120px"),
+                        rx.text("内容 / 操作", weight="bold", size="2", color="gray"),
+                        spacing="4",
+                        padding="8px 0",
+                        border_bottom="2px solid #d1d5db",
+                        width="100%",
+                    ),
+                    rx.foreach(SubmissionState.versions, _version_row),
+                    width="100%",
+                ),
+                rx.cond(
+                    SubmissionState.is_loading,
+                    rx.center(),  # 加载中，已在上面显示
+                    empty_state("暂无提交记录"),
+                ),
+            ),
+
+            # 重新提交表单（仅在允许重交时显示）
+            rx.cond(
+                SubmissionState.allow_resubmit,
+                _resubmit_form(),
+            ),
+
+            spacing="4",
+            width="100%",
+            align="stretch",
+        )
+
+    # ═════════════════════════════════════════════════════════════════════
+    #  主页面入口
     # ═════════════════════════════════════════════════════════════════════
 
     def versions_page():
@@ -170,107 +254,12 @@ if rx is not None:
         - 历史版本文件下载
         - 重新提交表单（需作业允许 resubmit）
         """
-        return rx.container(
-            rx.vstack(
-                # 页面标题
-                rx.hstack(
-                    rx.heading("提交版本历史", size="6"),
-                    rx.spacer(),
-                    rx.link(
-                        rx.button("← 返回作业列表", size="1", variant="soft"),
-                        href="/assignments",
-                    ),
-                    width="100%",
-                    align="center",
-                ),
-
-                # 作业信息
-                rx.box(
-                    rx.hstack(
-                        rx.text("作业:", color="gray", weight="medium"),
-                        rx.text(
-                            rx.cond(
-                                SubmissionState.current_assignment_title != "",
-                                SubmissionState.current_assignment_title,
-                                "请从作业列表进入此页面",
-                            ),
-                            weight="bold",
-                        ),
-                        rx.cond(
-                            SubmissionState.allow_resubmit,
-                            rx.badge("允许重交", color_scheme="green", variant="soft"),
-                            rx.badge("禁止重交", color_scheme="red", variant="soft"),
-                        ),
-                        spacing="3",
-                        align="center",
-                    ),
-                    padding="12px 16px",
-                    background="#f8fafc",
-                    border_radius="8px",
-                    border="1px solid #e2e8f0",
-                ),
-
-                # 加载中提示
-                rx.cond(
-                    SubmissionState.is_loading,
-                    rx.center(
-                        rx.text("正在加载版本历史…", color="gray"),
-                        padding="12px",
-                    ),
-                ),
-
-                # 版本历史表格
-                rx.cond(
-                    SubmissionState.versions.length() > 0,
-                    rx.box(
-                        rx.text(
-                            f"共 {SubmissionState.versions.length()} 个版本",
-                            size="2",
-                            color="gray",
-                            weight="medium",
-                        ),
-                        rx.table_container(
-                            rx.table(
-                                rx.thead(
-                                    rx.tr(
-                                        rx.th("版本"),
-                                        rx.th("提交时间"),
-                                        rx.th("状态"),
-                                        rx.th("内容 / 操作"),
-                                    ),
-                                ),
-                                rx.tbody(
-                                    rx.foreach(SubmissionState.versions, _version_row),
-                                ),
-                                width="100%",
-                            ),
-                        ),
-                        width="100%",
-                    ),
-                    rx.cond(
-                        SubmissionState.is_loading,
-                        rx.center(),  # 加载中，已在上面显示
-                        rx.center(
-                            rx.text("暂无提交记录", color="gray", size="2"),
-                            padding="24px",
-                        ),
-                    ),
-                ),
-
-                # 重新提交表单（仅在允许重交时显示）
-                rx.cond(
-                    SubmissionState.allow_resubmit,
-                    _resubmit_form(),
-                ),
-
-                spacing="4",
-                width="100%",
-                align="stretch",
+        return page_layout(
+            title="提交版本历史",
+            content=rx.box(
+                _versions_content(),
+                on_mount=SubmissionState.load_from_route,
             ),
-            max_width="960px",
-            width="100%",
-            padding="24px",
-            on_mount=SubmissionState.load_from_route,
         )
 
 

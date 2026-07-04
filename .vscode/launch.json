@@ -1,6 +1,7 @@
 {
     "version": "0.2.0",
     "configurations": [
+        
         {
             "name": "pytest: 当前文件",
             "type": "debugpy",
@@ -61,9 +62,7 @@
             "request": "launch",
             "module": "reflex",
             "args": [
-                "run",
-                "--backend-port",
-                "8000"
+                "run"
             ],
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}/oaepp",
